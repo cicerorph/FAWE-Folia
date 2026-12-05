@@ -696,6 +696,12 @@ public abstract class AbstractPlayerActor implements Actor, Player, Cloneable {
 
     //FAWE start
 
+    @Override
+    public void unregister() {
+        asyncNotifyQueue.close();
+        Player.super.unregister();
+    }
+
     /**
      * Run a task either async, or on the current thread.
      *

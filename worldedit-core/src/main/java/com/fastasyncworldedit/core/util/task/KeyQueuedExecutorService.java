@@ -115,10 +115,27 @@ public class KeyQueuedExecutorService<K> {
         }
     }
 
+    /**
+     * Cancel all work for a key and release it immediately. Used when a player leaves so a
+     * cancelled edit cannot leave the player's queue locked for the next login.
+     *
+     * @param key queue key to cancel
+     */
+    public void cancel(@Nonnull K key) {
+        KeyRunner runner;
+        synchronized (keyQueue) {
+            runner = keyQueue.remove(key);
+        }
+        if (runner != null) {
+            runner.cancel();
+        }
+    }
+
     private final class KeyRunner {
 
         private final Queue<FutureTask<?>> tasks = new ConcurrentLinkedQueue<>();
         private final K key;
+        private volatile FutureTask<?> current;
 
         private KeyRunner(K key) {
             this.key = key;
@@ -130,8 +147,19 @@ public class KeyQueuedExecutorService<K> {
             }
         }
 
+        void cancel() {
+            FutureTask<?> running = current;
+            if (running != null) {
+                running.cancel(true);
+            }
+            FutureTask<?> queued;
+            while ((queued = tasks.poll()) != null) {
+                queued.cancel(false);
+            }
+        }
+
         void triggerRun() {
-            Runnable task = tasks.poll();
+            FutureTask<?> task = tasks.poll();
             if (task == null) {
                 throw new RejectedExecutionException(rejection());
             }
@@ -145,20 +173,23 @@ public class KeyQueuedExecutorService<K> {
             }
         }
 
-        private void run(Runnable task) {
+        private void run(FutureTask<?> task) {
             parent.execute(() -> {
-                task.run();
-                Runnable next = tasks.poll();
-                if (next == null) {
+                current = task;
+                try {
+                    task.run();
+                } finally {
+                    current = null;
+                    FutureTask<?> next;
                     synchronized (keyQueue) {
                         next = tasks.poll();
-                        if (next == null) {
+                        if (next == null && keyQueue.get(key) == this) {
                             keyQueue.remove(key);
                         }
                     }
-                }
-                if (next != null) {
-                    run(next);
+                    if (next != null) {
+                        run(next);
+                    }
                 }
             });
         }

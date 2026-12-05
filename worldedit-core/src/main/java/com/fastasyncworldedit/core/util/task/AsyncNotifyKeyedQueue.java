@@ -72,6 +72,7 @@ public class AsyncNotifyKeyedQueue implements Closeable {
     @Override
     public void close() {
         closed = true;
+        QUEUE_SUBMISSIONS.cancel(key.get());
     }
 
     public boolean isClosed() {

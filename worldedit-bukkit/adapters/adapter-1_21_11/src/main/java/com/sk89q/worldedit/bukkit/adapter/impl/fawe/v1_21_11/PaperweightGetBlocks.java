@@ -196,14 +196,27 @@ public class PaperweightGetBlocks extends AbstractBukkitGetBlocks<ServerLevel, L
 
     @Override
     public FaweCompoundTag tile(final int x, final int y, final int z) {
-        BlockEntity blockEntity = getChunk().getBlockEntity(new BlockPos((x & 15) + (
-                chunkX << 4), y, (z & 15) + (
-                chunkZ << 4)));
+        final BlockPos pos = new BlockPos((x & 15) + (chunkX << 4), y, (z & 15) + (chunkZ << 4));
+        final LevelChunk chunk = getChunk();
+        if (!chunk.getBlockState(pos).hasBlockEntity()) {
+            return null;
+        }
+        // Canvas 1.21.11 drops the region-local world data off a region thread, so LevelChunk#getBlockEntity would NPE.
+        BlockEntity blockEntity = chunk.getBlockEntities().get(pos);
         if (blockEntity == null) {
             return null;
         }
         return NMS_TO_TILE.apply(blockEntity);
+    }
 
+    @Override
+    public int getOpacity(int x, int y, int z) {
+        return getBlock(x, y, z).getMaterial().getLightOpacity();
+    }
+
+    @Override
+    public int getBrightness(int x, int y, int z) {
+        return getBlock(x, y, z).getMaterial().getLightValue();
     }
 
     @Override

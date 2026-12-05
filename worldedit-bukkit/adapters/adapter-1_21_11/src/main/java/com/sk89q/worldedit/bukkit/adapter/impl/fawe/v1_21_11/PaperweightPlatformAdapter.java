@@ -605,8 +605,9 @@ public final class PaperweightPlatformAdapter extends NMSAdapter {
     static void removeBeacon(BlockEntity beacon, LevelChunk levelChunk) {
         try {
             if (levelChunk.loaded || levelChunk.level.isClientSide()) {
-                BlockEntity blockEntity = levelChunk.blockEntities.remove(beacon.getBlockPos());
+                BlockEntity blockEntity = levelChunk.getBlockEntities().get(beacon.getBlockPos());
                 if (blockEntity != null) {
+                    levelChunk.removeBlockEntity(beacon.getBlockPos());
                     if (!levelChunk.level.isClientSide()) {
                         methodRemoveGameEventListener.invoke(levelChunk, beacon, levelChunk.level);
                     }
